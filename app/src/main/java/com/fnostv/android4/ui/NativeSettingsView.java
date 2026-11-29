@@ -395,10 +395,22 @@ public final class NativeSettingsView {
         content.addView(panel, fixedWidthParams(480, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0));
     }
 
+    /** 客户端自身的 versionName（1.0.5-v57 这种），关于页与左下角都用它。 */
+    private String appVersionName() {
+        try {
+            String name = context.getPackageManager()
+                    .getPackageInfo(context.getPackageName(), 0).versionName;
+            return name == null ? "" : name;
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
+
     private void renderAbout() {
         content.addView(aboutRow("应用", "fnOSTV for Android 4"), rowParams(0, 10));
-        content.addView(aboutRow("版本", summary.version), rowParams(0, 10));
+        content.addView(aboutRow("版本", appVersionName()), rowParams(0, 10));
         content.addView(aboutRow("服务器", serverAddress.length() > 0 ? serverAddress : "--"), rowParams(0, 10));
+        content.addView(aboutRow("服务器版本", summary.version), rowParams(0, 10));
         content.addView(aboutRow("用户", summary.username), rowParams(0, 10));
         content.addView(muted("服务器端的媒体库、用户与任务计划请在飞牛网页端管理。", 12), rowParams(16, 0));
     }

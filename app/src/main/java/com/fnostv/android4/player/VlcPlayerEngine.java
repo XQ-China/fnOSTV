@@ -8,6 +8,9 @@ import android.graphics.SurfaceTexture;
 import org.videolan.libvlc.LibVLC;
 import org.videolan.libvlc.Media;
 import org.videolan.libvlc.MediaPlayer;
+import com.fnostv.android4.net.FnConnect;
+import com.fnostv.android4.net.LocalRelay;
+import com.fnostv.android4.net.RelayCookies;
 import org.videolan.libvlc.IVLCVout;
 
 
@@ -28,6 +31,43 @@ public final class VlcPlayerEngine implements PlayerEngine {
             libVlc = new LibVLC(this.context);
         } catch (Throwable ex) {
             libVlc = null;
+        }
+    }
+
+    /** 带安全访问码时把 os-access-code 交给 VLC 的 http 模块，否则所有拉流都只拿到访问码页面。 */
+    private static java.util.ArrayList<String> vlcOptions() {
+        java.util.ArrayList<String> options = new java.util.ArrayList<String>();
+        options.add("--no-ssl-cert-verify");
+        String cookie = RelayCookies.get();
+        if (cookie.length() > 0) {
+            options.add("--http-cookie=" + cookie);
+        }
+        return options;
+    }
+
+    /**
+     * 飞牛 ID 的远程地址交给本地中转：VLC 只连 127.0.0.1，https/证书/中继 cookie 全由代理处理。
+     * 内网直连（192.168.x.x）保持原样。
+     */
+    private static String relayIfNeeded(String url) {
+        try {
+            if (url == null) {
+                return url;
+            }
+            Uri uri = Uri.parse(url);
+            String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
+            if (!"http".equals(scheme) && !"https".equals(scheme)) {
+                return url;
+            }
+            String host = uri.getHost();
+            if (host == null || !FnConnect.isFnConnectHost(host)) {
+                return url;
+            }
+            String wrapped = LocalRelay.wrap(url);
+            android.util.Log.i("VlcPlayerEngine", "relay url -> " + wrapped);
+            return wrapped;
+        } catch (Throwable e) {
+            return url;
         }
     }
 
@@ -98,6 +138,9 @@ public final class VlcPlayerEngine implements PlayerEngine {
     @Override
     public void prepare(String url, PlaybackOptions playbackOptions) {
         PlaybackOptions playback = playbackOptions == null ? PlaybackOptions.forUrl(url, false) : playbackOptions;
+        String rawUrl = url;
+        url = relayIfNeeded(url);
+        boolean relayed = url != rawUrl;
         if (libVlc == null) {
             try {
                 libVlc = new LibVLC(context);
@@ -172,6 +215,24 @@ public final class VlcPlayerEngine implements PlayerEngine {
             }
             media.addOption(hardwareDecoder ? ":codec=mediacodec,iomx,all" : ":codec=avcodec");
             media.addOption(":http-reconnect");
+            if (relayed) {
+                // 中继的媒体流是 application/octet-stream 且地址无扩展名，
+                // 让 VLC 用 ffmpeg 的 avformat 探测容器，避免 demux 选错。
+                media.addOption(":demux=avformat");
+            }
+            String accessCookie = RelayCookies.get();
+            if (accessCookie.length() > 0) {
+                // VLC 的选项按空格切分，带分号的多个 cookie（xx; mode=relay）要整体加引号
+                String cookieOption = accessCookie.indexOf(' ') >= 0
+                        ? ":http-cookie=\"" + accessCookie + "\""
+                        : ":http-cookie=" + accessCookie;
+                media.addOption(cookieOption);
+            }
+            // https（飞牛 ID 远程）证书校验：4.4 上 VLC 3 的开关在 tls-check-certificate，
+            // 老名字也一起给，认不出的会被忽略。
+            media.addOption(":no-ssl-cert-verify");
+            media.addOption(":tls-check-certificate=0");
+            media.addOption(":network-tls-check-certificate=0");
             media.addOption(":aout=android_audiotrack");
             player.setMedia(media);
             try {

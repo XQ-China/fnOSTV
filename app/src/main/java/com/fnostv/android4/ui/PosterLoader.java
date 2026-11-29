@@ -13,6 +13,8 @@ import android.widget.TextView;
 import com.fnostv.android4.R;
 import com.fnostv.android4.net.FnosFileEntry;
 import com.fnostv.android4.net.FnosRestClient;
+import com.fnostv.android4.net.HttpClients;
+import com.fnostv.android4.net.RelayCookies;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -134,12 +136,21 @@ final class PosterLoader {
             InputStream stream = null;
             try {
                 connection = (HttpURLConnection) new URL(url).openConnection();
+                // 海报可能来自自签证书或飞牛中继，统一按信任处理，并强制启用 TLS1.2
+                HttpClients.configUrlConnection(connection, true);
                 connection.setConnectTimeout(5000);
                 connection.setReadTimeout(8000);
                 connection.setRequestProperty("Accept", "image/*");
-                String cookie = CookieManager.getInstance().getCookie(url);
-                if (cookie != null && cookie.length() > 0) {
-                    connection.setRequestProperty("Cookie", cookie);
+                StringBuilder cookieHeader = new StringBuilder(RelayCookies.get());
+                String webCookie = CookieManager.getInstance().getCookie(url);
+                if (webCookie != null && webCookie.length() > 0) {
+                    if (cookieHeader.length() > 0) {
+                        cookieHeader.append("; ");
+                    }
+                    cookieHeader.append(webCookie);
+                }
+                if (cookieHeader.length() > 0) {
+                    connection.setRequestProperty("Cookie", cookieHeader.toString());
                 }
                 if (authorizationToken.length() > 0) {
                     connection.setRequestProperty("Authorization", authorizationToken);

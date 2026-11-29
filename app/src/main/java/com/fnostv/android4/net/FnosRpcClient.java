@@ -52,7 +52,7 @@ public final class FnosRpcClient {
         this.profile = profile;
         this.deviceId = deviceId;
         this.socketType = socketType;
-        httpClient = HttpClients.builder(profile.trustSslErrors)
+        httpClient = HttpClients.builder(profile.trustSslErrors, FnConnect.cookieFor(profile))
                 .readTimeout(0, TimeUnit.MILLISECONDS)
                 .connectTimeout(OPEN_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 .build();

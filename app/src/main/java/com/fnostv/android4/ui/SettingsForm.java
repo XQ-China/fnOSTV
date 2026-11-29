@@ -75,8 +75,9 @@ public final class SettingsForm {
         brand.addView(logo, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38)));
         panel.addView(brand, rowParams(0, 4));
 
+        // 标题下、地址栏上方的小字
         TextView subtitle = new TextView(context);
-        subtitle.setText("连接你的飞牛 NAS · 输入 IP 或域名加端口");
+        subtitle.setText("服务器地址，飞牛 ID");
         subtitle.setTextColor(FnosTheme.COLOR_TEXT_MUTED);
         subtitle.setTextSize(12);
         subtitle.setGravity(Gravity.CENTER);
@@ -93,8 +94,8 @@ public final class SettingsForm {
         }
 
         // ── 表单 ───────────────────────────────────────────────
-        urlInput = input("服务器地址，如 10.0.0.40:5666", false);
-        urlInput.setText(profile.hostPort());
+        urlInput = input("支持飞牛 ID", false);
+        urlInput.setText(profile.displayHost());
         urlInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         panel.addView(urlInput, rowParams(0, 4));
 
@@ -113,7 +114,8 @@ public final class SettingsForm {
 
         passwordInput = input("密码", true);
         passwordInput.setText(profile.password);
-        panel.addView(passwordInput, rowParams(0, 14));
+        panel.addView(passwordInput, rowParams(0, 10));
+
 
         LinearLayout actions = new LinearLayout(context);
         actions.setOrientation(LinearLayout.HORIZONTAL);
@@ -180,12 +182,17 @@ public final class SettingsForm {
         while (raw.endsWith("/")) {
             raw = raw.substring(0, raw.length() - 1);
         }
+        // 只填飞牛 ID（含 fnnas-102:5666 这种写法）时强制走 HTTPS，并由 ServerProfile 自动补 .fnos.net
+        if (ServerProfile.fnIdOf(raw) != null) {
+            https = true;
+        }
         return new ServerProfile(
                 (https ? "https://" : "http://") + raw,
                 usernameInput.getText().toString(),
                 passwordInput.getText().toString(),
                 autoLoginInput == null || autoLoginInput.isChecked(),
-                trustSslInput != null && trustSslInput.isChecked());
+                trustSslInput != null && trustSslInput.isChecked(),
+                "");
     }
 
     private EditText input(String hint, boolean password) {

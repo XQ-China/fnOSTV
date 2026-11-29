@@ -34,7 +34,12 @@ import android.widget.SeekBar;
 import android.widget.TextView;
 
 import com.fnostv.android4.net.FnosFileEntry;
+import com.fnostv.android4.net.HttpClients;
+
+import java.net.HttpURLConnection;
+import java.net.URL;
 import com.fnostv.android4.net.FnosPlaybackSource;
+import com.fnostv.android4.net.RelayCookies;
 import com.fnostv.android4.player.NumberSeekShortcut;
 import com.fnostv.android4.player.PlayerEngine;
 import com.fnostv.android4.player.PlaybackOptions;
@@ -1540,7 +1545,7 @@ public final class NativeVideoPlayerView {
             }
         } catch (Exception ex) {
             loadingView.setVisibility(View.GONE);
-            notifyPlaybackError("播放器初始化失败：" + ex.getMessage());
+            notifyPlaybackError("播放器初始化失败：" + (ex.getMessage() == null ? ex.toString() : ex.getMessage()));
         }
     }
 
@@ -1564,6 +1569,11 @@ public final class NativeVideoPlayerView {
     }
 
     private boolean shouldUseSystemPlayer() {
+        // 开了安全访问码：所有流都要带 os-access-code，系统播放器（MediaPlayer）发不出 Cookie，
+        // 只能拿到访问码页面。此时统一交给 VLC（libVLC 的 http 模块能带 cookie）。
+        if (RelayCookies.get().length() > 0) {
+            return false;
+        }
         // safeMode：刚重启过（怀疑直连把电视拖崩），本次运行一律用 VLC
         if (safeMode || forceVlc || !hardwareDecoderAllowed()
                 || currentEntry == null || currentUrl.length() == 0) {
@@ -1691,7 +1701,48 @@ public final class NativeVideoPlayerView {
         }
         suppressErrors = true;
         releasePlayer(true);
-        listener.onNativeVideoError(currentEntry, currentUrl, reason);
+        // 失败时补一次 HTTP 探测，把状态码和内容类型带出去，便于一眼分清是"拿到网页"还是"真没流"
+        final String probeUrl = currentUrl;
+        final String baseReason = reason;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final String detail = probeStream(probeUrl);
+                handler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (listener != null) {
+                            listener.onNativeVideoError(currentEntry, probeUrl, baseReason + " | " + detail);
+                        }
+                    }
+                });
+            }
+        }).start();
+    }
+
+    /** 只取头两个字节，返回 "HTTP 200 video/mp4" 这类描述。 */
+    private String probeStream(String url) {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(url).openConnection();
+            HttpClients.configUrlConnection(connection, true);
+            connection.setRequestProperty("Range", "bytes=0-1");
+            String relayCookie = RelayCookies.get();
+            if (relayCookie.length() > 0) {
+                connection.setRequestProperty("Cookie", relayCookie);
+            }
+            connection.setConnectTimeout(8000);
+            connection.setReadTimeout(8000);
+            int code = connection.getResponseCode();
+            String type = connection.getContentType();
+            return "HTTP " + code + " " + (type == null ? "(no type)" : type);
+        } catch (Throwable ex) {
+            return "探测失败 " + ex.getClass().getSimpleName();
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
+        }
     }
 
     private FnosPlaybackSource currentSource() {

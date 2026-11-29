@@ -169,12 +169,13 @@ public final class FnosRestClient {
     public FnosRestClient(ServerProfile profile, File cacheDir) {
         this.profile = profile;
         this.cacheDir = cacheDir;
-        this.httpClient = HttpClients.builder(profile.trustSslErrors)
+        String relayCookie = FnConnect.cookieFor(profile);
+        this.httpClient = HttpClients.builder(profile.trustSslErrors, relayCookie)
                 .connectTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 .readTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 .writeTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 .build();
-        this.httpClientLong = HttpClients.builder(profile.trustSslErrors)
+        this.httpClientLong = HttpClients.builder(profile.trustSslErrors, relayCookie)
                 .connectTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 .readTimeout(LONG_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 .writeTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
