@@ -9,10 +9,10 @@
 不依赖 WebView、Kotlin、Compose 或 AndroidX；播放为双引擎（电视硬解 + LibVLC 兜底），遥控器全程可操作。
 
 - 包名：`com.fnostv.android4`
-- 版本：`1.0.5`（个人修改版 · TextureView 播放层 · versionCode 35）
+- 版本：`1.0.5`（个人修改版 · TextureView 播放层 · versionCode 53）
 - 最低系统：**Android 4.2 / API 17**（重点适配 Android 4.4 电视）
 - 编译/目标：API 28
-- 体积：release APK ≈ 17MB（17,844,918 B；只打包 `armeabi-v7a`，主要体积是 `libvlc.so`）
+- 体积：release APK ≈ 17MB（17,854,466 B；只打包 `armeabi-v7a`，主要体积是 `libvlc.so`）
 - 协议：MIT
 
 ---
@@ -38,7 +38,7 @@
 
 ## 功能一览
 
-- 登录：直接填 `IP:端口` 或 `域名:端口`，可勾选 **HTTPS** 与 **信任自签名证书**
+- 登录：内网填 `IP:端口` / `域名:端口`（可勾选 **HTTPS** 与 **信任自签名证书**）；外网直接填**飞牛 ID**（如 `fnnas-102`），自动走 `https://<ID>.fnos.net` 中继
 - 首页：媒体库卡片 + 继续观看 + 各媒体库分区（**全部来自服务端**，一行可左右滚动，行尾有「查看全部」）
 - 分类：全部 / 电影 / 电视节目 / 电视直播 / 其他、收藏、搜索
 - 详情页：海报、评分、年份、简介、剧集/版本、播放源切换、收藏
@@ -52,13 +52,13 @@
 
 ## 下载
 
-- **[`fnOSTV-1.0.5-TextureView.apk`](https://github.com/XQ-China/fnOSTV/releases/download/fnOSTV-1.0.5-TextureView-v53/fnOSTV-1.0.5-TextureView.apk)** — 成品包，覆盖安装即可（保留登录态）
-- **[`源代码 (zip)`](https://github.com/XQ-China/fnOSTV/archive/refs/tags/fnOSTV-1.0.5-TextureView-v53.zip)** — 解压可直接继续开发
-- **[`源代码 (tar.gz)`](https://github.com/XQ-China/fnOSTV/archive/refs/tags/fnOSTV-1.0.5-TextureView-v53.tar.gz)** — 与 zip 内容相同，二选一
+- **[`fnOSTV-1.0.5-TextureView.apk`](https://github.com/XQ-China/fnOSTV/releases/download/fnOSTV-1.0.5-TextureView-v63/fnOSTV-1.0.5-TextureView.apk)** — 成品包，覆盖安装即可（保留登录态）
+- **[`源代码 (zip)`](https://github.com/XQ-China/fnOSTV/archive/refs/tags/fnOSTV-1.0.5-TextureView-v63.zip)** — 解压可直接继续开发
+- **[`源代码 (tar.gz)`](https://github.com/XQ-China/fnOSTV/archive/refs/tags/fnOSTV-1.0.5-TextureView-v63.tar.gz)** — 与 zip 内容相同，二选一
 
 也可以直接进 [发行版页面](https://github.com/XQ-China/fnOSTV/releases/latest) 下载。
 
-文件命名规则：产物文件名只写播放层（`TextureView` / `SurfaceView`），版本号只写在标签上，例如 `fnOSTV-1.0.5-TextureView-v53`。
+文件命名规则：产物文件名只写播放层（`TextureView` / `SurfaceView`），版本号只写在标签上，例如 `fnOSTV-1.0.5-TextureView-v63`。
 
 ## 编译与安装
 
@@ -117,6 +117,9 @@ keytool -genkeypair -keystore signing/debug.keystore -storepass android \
 
 ## 本版新增内容（相对 XG-China/fnOSTV）
 
+- **远程接入**：支持飞牛 ID（`fnnas-xxx.fnos.net` / `*.5ddd.com`）登录与播放，中继请求自动带 `mode=relay` 与 `os-access-code`
+- **外网播放**：4.4 设备上 VLC 直连远端 https 会失败，改为本机中转（`LocalRelay` 在 `127.0.0.1` 起代理，https/证书/cookie 交给 Java 层），拖动进度条正常
+
 - **界面**：侧栏折叠（260dp ↔ 64dp）、媒体库横幅海报布局 + 文件夹角标、卡片标题；选集面板右侧竖排、当前集蓝框
 - **手势**：单击切控制条、双击暂停、左右滑 seek、长按 1.5x/2x 加速、左半屏竖滑亮度、右半屏竖滑音量、最右 0.5cm 静默区
 - **交互**：播放页跟随系统自动旋转开关、切后台自动暂停、回前台续播
@@ -131,8 +134,8 @@ keytool -genkeypair -keystore signing/debug.keystore -storepass android \
 | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | 电视端使用说明：安装、登录、遥控器按键、常见问题 |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | 开发说明：架构、目录、关键流程、扩展方式、构建与调试 |
 | [docs/CHANGELOG.md](docs/CHANGELOG.md) | 近期重构与行为变更记录 |
-| [`fnOSTV-1.0.5-TextureView-src.zip`](https://github.com/XQ-China/fnOSTV/archive/refs/tags/fnOSTV-1.0.5-TextureView-v53.zip) | 源码压缩包（可直接解压继续开发） |
-| [`fnOSTV-1.0.5-TextureView.apk`](https://github.com/XQ-China/fnOSTV/releases/download/fnOSTV-1.0.5-TextureView-v53/fnOSTV-1.0.5-TextureView.apk) | 成品 APK |
+| [`fnOSTV-1.0.5-TextureView-src.zip`](https://github.com/XQ-China/fnOSTV/archive/refs/tags/fnOSTV-1.0.5-TextureView-v63.zip) | 源码压缩包（可直接解压继续开发） |
+| [`fnOSTV-1.0.5-TextureView.apk`](https://github.com/XQ-China/fnOSTV/releases/download/fnOSTV-1.0.5-TextureView-v63/fnOSTV-1.0.5-TextureView.apk) | 成品 APK |
 | [docs/fnos-interface-map.md](docs/fnos-interface-map.md) | fnOS 接口梳理（历史资料） |
 | [RELEASE_NOTES.md](RELEASE_NOTES.md) | 当前版本能力与已知限制 |
 | [OPEN_SOURCE.md](OPEN_SOURCE.md) / [NOTICE](NOTICE) | 开源使用与第三方组件声明 |
