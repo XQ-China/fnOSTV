@@ -2,10 +2,10 @@
 
 > 本项目基于 [XG-China/fnOSTV](https://github.com/XG-China/fnOSTV) 二次开发（MIT），其又基于 [XDORG-N1/fnOSTV](https://github.com/XDORG-N1/fnOSTV)，原始版权归 XDORG-N1 所有。
 
-## 当前版本：1.0.5（versionCode 35）
+## 当前版本：1.0.5（versionCode 57）
 
 - 包名：`com.fnostv.android4`
-- 版本号：`1.0.5` / versionCode `35`
+- 版本号：`1.0.5` / versionCode `57`
 - 最低系统：Android 4.2 / API 17（重点适配 Android 4.4 电视）
 - 编译与目标：API 28
 - 主线：原生轻量客户端（无 WebView / Kotlin / Compose / AndroidX）

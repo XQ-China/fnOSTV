@@ -147,6 +147,62 @@ public final class NativeVideoPlayerView {
     private int lastSurfaceWidth;
     private int lastSurfaceHeight;
 
+    /**
+     * 视频层尺寸变化（旋转屏幕是最常见的一种）。
+     * TextureView 的纹理尺寸由生产者决定，旋转后不会自己变，直接用纹理尺寸去重设 vout 会一直是旧值，
+     * 所以这里一律用 view 的宽高；宽高互换（旋转）时整条输出链路重建一次，画面才会按新方向重绘。
+     */
+    private void onVideoLayerResized(int width, int height, int oldWidth, int oldHeight) {
+        lastSurfaceWidth = width;
+        lastSurfaceHeight = height;
+        if (currentPlayer == null) {
+            return;
+        }
+        boolean rotated = oldWidth > 0 && oldHeight > 0
+                && width != oldWidth && height != oldHeight
+                && Math.abs(width - oldHeight) <= 2 && Math.abs(height - oldWidth) <= 2;
+        try {
+            currentPlayer.resizeSurface(width, height);
+        } catch (Throwable ignored) {
+        }
+        if (!rotated || surfaceTexture == null) {
+            return;
+        }
+        // 系统播放器（MediaPlayer）会跟着 Surface 尺寸自适应，重建反而黑屏一下；只有 VLC 需要重建
+        if (currentPlayer instanceof SystemPlayerEngine) {
+            return;
+        }
+        handler.removeCallbacks(rebuildForRotationRunnable);
+        handler.postDelayed(rebuildForRotationRunnable, 350);
+    }
+
+    /**
+     * 旋转后只重设窗口尺寸不够：VLC 的 vout 与 TextureView 的纹理尺寸都还按旧方向，
+     * 画面会停在原位。这里整条输出链路重建一次（解码器重开、按新尺寸重新挂 surface），
+     * 再按原进度续播，代价是短暂黑屏一两秒。
+     */
+    private final Runnable rebuildForRotationRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (currentPlayer == null || currentUrl.length() == 0 || !isVisible()) {
+                return;
+            }
+            int pos = position();
+            if (pos > 0) {
+                pendingSeekMs = pos;
+            }
+            Logger.w(engineName() + " 旋转重建 file=" + fileName() + " pos=" + pos);
+            prepared = false;
+            firstFrameSeen = false;
+            loadingView.setVisibility(View.VISIBLE);
+            releasePlayer(true);
+            handler.removeCallbacks(deferredStartRunnable);
+            if (surfaceReady) {
+                handler.postDelayed(deferredStartRunnable, 200);
+            }
+        }
+    };
+
     /** 回前台那一刻 videoView 可能还没布局完，优先用 surface 自己的尺寸，其次 view 尺寸、上次尺寸、屏幕尺寸。 */
     private int surfaceWidthFor() {
         int w = videoView.getWidth();
@@ -208,14 +264,10 @@ public final class NativeVideoPlayerView {
         @Override
         public void onSurfaceTextureSizeChanged(SurfaceTexture texture, int width, int height) {
             surfaceTexture = texture;
-            if (width > 0) {
-                lastSurfaceWidth = width;
-            }
-            if (height > 0) {
-                lastSurfaceHeight = height;
-            }
+            // 这里的 width/height 是纹理（生产者）尺寸，旋转时往往还是旧值，
+            // vout 要用 view 的宽高，布局监听会处理，这里只兜底一次。
             if (currentPlayer != null) {
-                currentPlayer.resizeSurface(width, height);
+                currentPlayer.resizeSurface(surfaceWidthFor(), surfaceHeightFor());
             }
         }
 
@@ -279,6 +331,23 @@ public final class NativeVideoPlayerView {
         });
         fresh.setResizeMode(pictureMode);
         fresh.setSurfaceTextureListener(surfaceTextureListener);
+        fresh.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View v, int left, int top, int right, int bottom,
+                                       int oldLeft, int oldTop, int oldRight, int oldBottom) {
+                int width = right - left;
+                int height = bottom - top;
+                int oldWidth = oldRight - oldLeft;
+                int oldHeight = oldBottom - oldTop;
+                if (width <= 0 || height <= 0) {
+                    return;
+                }
+                if (width == oldWidth && height == oldHeight) {
+                    return;
+                }
+                onVideoLayerResized(width, height, oldWidth, oldHeight);
+            }
+        });
         videoView = fresh;
         view.addView(fresh, 0, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1404,6 +1473,10 @@ public final class NativeVideoPlayerView {
         try {
             final PlayerEngine player = createPlayerEngine();
             currentPlayer = player;
+            try {
+                videoView.setAspectFit(player instanceof SystemPlayerEngine);
+            } catch (Throwable ignored) {
+            }
             try {
                 player.attachSurface(surfaceTexture, surfaceWidthFor(), surfaceHeightFor());
             } catch (Throwable ignored) {
@@ -3291,10 +3364,29 @@ public final class NativeVideoPlayerView {
             requestLayout();
         }
 
+        /** 系统播放器把画面直接铺满 Surface，必须由这里按视频比例收缩，否则竖屏就是被拉伸。 */
+        private boolean aspectFit;
+
+        void setAspectFit(boolean aspectFit) {
+            if (this.aspectFit != aspectFit) {
+                this.aspectFit = aspectFit;
+                requestLayout();
+            }
+        }
+
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             int width = MeasureSpec.getSize(widthMeasureSpec);
             int height = MeasureSpec.getSize(heightMeasureSpec);
+            if (aspectFit && videoWidth > 0 && videoHeight > 0 && width > 0 && height > 0
+                    && resizeMode != MODE_FILL) {
+                float videoRatio = videoWidth / (float) videoHeight;
+                if (width / (float) height > videoRatio) {
+                    width = (int) (height * videoRatio);
+                } else {
+                    height = (int) (width / videoRatio);
+                }
+            }
             setMeasuredDimension(width, height);
         }
     }

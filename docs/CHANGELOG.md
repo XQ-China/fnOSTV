@@ -1,5 +1,18 @@
 # 变更记录（近期）
 
+## 2026-11-30 1.0.5-v67：播放页旋转后画面比例修复
+
+**目标机**：荣耀 T1-821w，Android 4.4.2 / API 19 / 1280×800 / 2G 内存 / armeabi-v7a
+
+### 旋转后画面不跟着转 / 被拉伸
+- 系统播放器（`SystemPlayerEngine`）路径下，`PlaybackSurfaceView.onMeasure` 原本无条件按父容器尺寸测量，
+  横竖切换后提示「画面 适应」却把 16:9 拉成竖屏比例，画面变形。
+- 新增 `aspectFit` 开关（仅系统播放器启用）：`MODE_FIT` 时按视频宽高比收缩并居中，留黑边；
+  「画面铺满」模式仍按下发尺寸铺满，保持原有语义。
+- `onSurfaceTextureSizeChanged` 改用 view 实际宽高（纹理尺寸拿到的是旧值），
+  并在 `addOnLayoutChangeListener` 里检测宽高互换后重新绑定 surface。
+- 旋转后的整条输出链路重建只对 LibVLC 生效（MediaPlayer 自身会跟随 Surface 尺寸调整，重建反而黑屏）。
+
 ## 2026-11-29 1.0.5-v63：飞牛 ID 远程接入 + 外网播放在本机中转
 
 **目标机**：荣耀 T1-821w，Android 4.4.2 / API 19 / 1280×800 / 2G 内存 / armeabi-v7a
